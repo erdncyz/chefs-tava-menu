@@ -1,21 +1,21 @@
 import { Category, MenuItem } from './types';
-import etBurritoImg from './assets/et_buritto.jpeg';
-import tavukBurritoImg from './assets/tavuk_buritto.jpeg';
-import kozTavaImg from './assets/koz_tava.jpeg';
-import kozTavukImg from './assets/koz_tavuk.jpeg';
-import specialImg from './assets/special.jpeg';
-import teriyakiImg from './assets/teriyaki.jpeg';
-import cappyImg from './assets/cappy_meyve_suyu.jpg';
-import cocaColaKutuImg from './assets/coca_cola_kutu.jpg';
-import cocaColaSiseImg from './assets/coca_cola_sise.jpg';
-import fantaKutuImg from './assets/fanta_kutu.jpg';
-import fantaSiseImg from './assets/fanta_sise.jpg';
-import spriteSiseImg from './assets/sprite_sise.jpg';
-import spriteKutuImg from './assets/sprite_kutu.jpg';
-import fuseTeaImg from './assets/fuse_tea.jpg';
-import buyukAyranImg from './assets/buyuk_ayran.jpg';
-import sodaImg from './assets/soda.jpg';
-import suImg from './assets/su.jpg';
+import etBurritoImg from './assets/kesim/et_buritto.webp';
+import tavukBurritoImg from './assets/kesim/tavuk_buritto.webp';
+import kozTavaImg from './assets/kesim/koz_tava.webp';
+import kozTavukImg from './assets/kesim/koz_tavuk.webp';
+import specialImg from './assets/kesim/special.webp';
+import teriyakiImg from './assets/kesim/teriyaki.webp';
+import cappyImg from './assets/kesim/cappy_meyve_suyu.webp';
+import cocaColaKutuImg from './assets/kesim/coca_cola_kutu.webp';
+import cocaColaSiseImg from './assets/kesim/coca_cola_sise.webp';
+import fantaKutuImg from './assets/kesim/fanta_kutu.webp';
+import fantaSiseImg from './assets/kesim/fanta_sise.webp';
+import spriteSiseImg from './assets/kesim/sprite_sise.webp';
+import spriteKutuImg from './assets/kesim/sprite_kutu.webp';
+import fuseTeaImg from './assets/kesim/fuse_tea.webp';
+import buyukAyranImg from './assets/kesim/buyuk_ayran.webp';
+import sodaImg from './assets/kesim/soda.webp';
+import suImg from './assets/kesim/su.webp';
 
 export const RESTAURANT_NAME = "Chef's Tava";
 
@@ -524,3 +524,14 @@ export const MENU_ITEMS: MenuItem[] = [
 ];
 
 export const POPULAR_ITEMS = ['t1', 'e1', 'e3', 't5', 'b1'];
+
+
+// Ürün detayında "Yanına ne gider?" altında gösterilenler
+export const SIDE_SUGGESTIONS = ['alt3', 'alt5', 'i13'];
+
+export const CONTACT = {
+  address: 'Kızılırmak Mah. Recep Tayyip Erdoğan Bulvarı No: 9/C, Merkez / Sivas',
+  phone: '+90 507 033 15 54',
+  maps: 'https://www.google.com/maps/search/?api=1&query=Chef%27s+Tava+K%C4%B1z%C4%B1l%C4%B1rmak+Sivas',
+  instagram: 'https://www.instagram.com/chefstava/',
+};

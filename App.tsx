@@ -1,112 +1,174 @@
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { ExternalLink, Instagram, MapPin, Phone } from 'lucide-react';
+import Logo from './components/Logo';
 import Header from './components/Header';
 import CategoryNav from './components/CategoryNav';
 import MenuItemCard from './components/MenuItemCard';
 import ProductModal from './components/ProductModal';
-import { MENU_ITEMS, POPULAR_ITEMS } from './constants';
+import SearchPanel from './components/SearchPanel';
+import { DishArtDefs } from './components/DishArt';
+import { CONTACT, MENU_ITEMS, POPULAR_ITEMS } from './constants';
 import { Category, MenuItem } from './types';
-import { UtensilsCrossed, ExternalLink } from 'lucide-react';
+
+/** Tarayıcı geçmişinde tutulan görünüm; telefonun geri tuşu detayı ve aramayı kapatır. */
+interface View {
+  search?: boolean;
+  item?: string;
+}
+
+const itemsOf = (c: Category) =>
+  c === Category.POPULAR
+    ? POPULAR_ITEMS.map((id) => MENU_ITEMS.find((i) => i.id === id)).filter((i): i is MenuItem => !!i)
+    : MENU_ITEMS.filter((i) => i.category === c);
+
+const SECTIONS = Object.values(Category)
+  .map((category, i) => ({ category, id: `bolum-${i}`, items: itemsOf(category) }))
+  .filter((s) => s.items.length > 0);
+const CATEGORIES = SECTIONS.map((s) => s.category);
+
+// Siyah akışın içinde öne çıkan bölümler
+const TONE: Partial<Record<Category, string>> = {
+  [Category.MENU]: 'red',
+  [Category.ICECEK]: 'coal',
+};
+
+const LAYOUT: Partial<Record<Category, 'photo' | 'tile'>> = {
+  [Category.POPULAR]: 'photo',
+  [Category.BURRITO]: 'photo',
+  [Category.ICECEK]: 'tile',
+};
 
 const App: React.FC = () => {
-  const [activeCategory, setActiveCategory] = useState<Category | 'ALL'>('ALL');
-  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
+  const [view, setView] = useState<View>({});
+  const [active, setActive] = useState<Category>(CATEGORIES[0]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const menuScroll = useRef(0);
+  const spyPausedUntil = useRef(0);
+  const wasSearching = useRef(false);
 
-  // Filter logic
-  const filteredItems = useMemo(() => {
-    if (activeCategory === 'ALL') return MENU_ITEMS;
-    if (activeCategory === Category.POPULAR) {
-      return MENU_ITEMS.filter(item => POPULAR_ITEMS.includes(item.id));
-    }
-    return MENU_ITEMS.filter(item => item.category === activeCategory);
-  }, [activeCategory]);
+  const searching = !!view.search;
+  const selected = view.item ? MENU_ITEMS.find((i) => i.id === view.item) ?? null : null;
+
+  useEffect(() => {
+    window.history.scrollRestoration = 'manual';
+    window.history.replaceState({}, '');
+    const onPop = (e: PopStateEvent) => setView((e.state as View) || {});
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const go = (next: View, replace = false) => {
+    if (replace) window.history.replaceState(next, '');
+    else window.history.pushState(next, '');
+    setView(next);
+  };
+  const back = useCallback(() => window.history.back(), []);
+
+  const openItem = useCallback((item: MenuItem) => go({ search: searching, item: item.id }), [searching]);
+  const swapItem = useCallback((item: MenuItem) => go({ search: searching, item: item.id }, true), [searching]);
+
+  const openSearch = () => {
+    menuScroll.current = window.scrollY;
+    // iOS klavyeyi yalnızca dokunuşun içinde odaklanınca açar
+    flushSync(() => go({ search: true }));
+    inputRef.current?.focus({ preventScroll: true });
+  };
+
+  // Aramadan dönünce menüde kalınan yere git
+  useLayoutEffect(() => {
+    if (searching === wasSearching.current) return;
+    wasSearching.current = searching;
+    window.scrollTo({ top: searching ? 0 : menuScroll.current, behavior: 'instant' as ScrollBehavior });
+  }, [searching]);
+
+  // Kaydırdıkça bulunulan bölümün sekmesini işaretle
+  useEffect(() => {
+    if (searching) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (Date.now() < spyPausedUntil.current) return;
+      const line = window.innerHeight * 0.35;
+      let current = SECTIONS[0];
+      for (const s of SECTIONS) {
+        const el = document.getElementById(s.id);
+        if (el && el.getBoundingClientRect().top <= line) current = s;
+      }
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      setActive(atEnd ? CATEGORIES[CATEGORIES.length - 1] : current.category);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [searching]);
+
+  const goTo = (category: Category) => {
+    const section = SECTIONS.find((s) => s.category === category);
+    if (!section) return;
+    spyPausedUntil.current = Date.now() + 900;
+    setActive(category);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(section.id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  };
 
   return (
-    <div className="min-h-screen bg-cream pb-20 selection:bg-gold-300 selection:text-cocoa relative">
-      {/* Premium ambient background */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="hidden md:block absolute top-[20%] right-[-10%] w-[500px] h-[500px] bg-gold-400/[0.12] rounded-full blur-[140px] animate-aurora"></div>
-        <div className="hidden md:block absolute bottom-[10%] left-[-10%] w-[420px] h-[420px] bg-gold-500/[0.1] rounded-full blur-[130px] animate-aurora" style={{ animationDelay: '6s' }}></div>
-      </div>
-
-      <div className="relative z-10">
-        <Header />
-
-        {/* Category navigation aligned after hero for seamless background */}
-        <div className="relative z-30">
-          <CategoryNav
-            activeCategory={activeCategory}
-            onSelectCategory={setActiveCategory}
-          />
-        </div>
-
-        <main className="max-w-6xl mx-auto px-4 md:px-6 pt-12">
-          {/* Section Title */}
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-8">
-            <div>
-              <span className="text-gold-600/80 text-[11px] font-semibold tracking-[0.3em] uppercase">Menü</span>
-              <h2 className="text-3xl md:text-5xl font-bold text-cocoa tracking-tight font-display mt-1">
-                {activeCategory === 'ALL' ? 'Tüm Lezzetler' : activeCategory}
-              </h2>
-            </div>
-            <span className="text-gold-600/70 text-sm font-mono shrink-0 sm:pb-1">{filteredItems.length} ürün</span>
-          </div>
-
-          {/* Grid */}
-          {filteredItems.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 md:gap-7">
-              {filteredItems.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className="md:animate-fade-in-up"
-                  style={{ animationDelay: `${Math.min(idx * 60, 600)}ms` }}
-                >
-                  <MenuItemCard
-                    item={item}
-                    onClick={() => setSelectedItem(item)}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-32 text-cocoa/50">
-              <div className="glass gold-border p-6 rounded-3xl mb-5">
-                <UtensilsCrossed size={48} className="text-gold-500/50" />
+    <>
+      <DishArtDefs />
+      {searching ? (
+        <SearchPanel inputRef={inputRef} onClose={back} onSelect={openItem} />
+      ) : (
+        <>
+          <Header />
+          <CategoryNav categories={CATEGORIES} active={active} onSelect={goTo} onSearch={openSearch} />
+          <main>
+            {SECTIONS.map(({ category, id, items }) => {
+              const layout = LAYOUT[category];
+              const popular = category === Category.POPULAR;
+              return (
+                <section key={id} id={id} className={`section tone-${TONE[category] ?? 'black'}`} aria-labelledby={`${id}-baslik`}>
+                  <div className="wrap">
+                    <div className="section-head">
+                      {/* lang="en": büyük harfe çevrilirken "Burrito" "BURRİTO" olmasın */}
+                      <h2 id={`${id}-baslik`} lang={category === Category.BURRITO ? 'en' : undefined}>{category}</h2>
+                      <span>{popular ? 'en çok sevilenler' : `${items.length} çeşit lezzet`}</span>
+                    </div>
+                    <div className={popular ? 'popular' : layout === 'photo' ? 'photos' : layout === 'tile' ? 'tiles' : 'rows'}>
+                      {items.map((item, i) => (
+                        <MenuItemCard key={item.id} item={item} variant={layout ?? 'row'} eager={popular && i < 2} onSelect={openItem} />
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              );
+            })}
+          </main>
+          <footer className="foot">
+            <div className="wrap">
+              <Logo />
+              <p>En iyi malzemelerle, en lezzetli anlar.</p>
+              <address>{CONTACT.address}</address>
+              <div className="foot-links">
+                <a href={CONTACT.maps} target="_blank" rel="noopener noreferrer"><MapPin size={19} aria-hidden="true" />Yol tarifi</a>
+                <a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`}><Phone size={19} aria-hidden="true" />{CONTACT.phone}</a>
+                <a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer"><Instagram size={19} aria-hidden="true" />chefstava</a>
               </div>
-              <p className="text-lg text-cocoa/60">Bu kategoride henüz lezzet bulunmuyor.</p>
-              <button
-                onClick={() => setActiveCategory('ALL')}
-                className="mt-5 px-5 py-2.5 rounded-full bg-gradient-to-r from-gold-400 to-gold-600 text-white font-semibold text-sm shadow-lg shadow-gold-500/20 hover:-translate-y-0.5 transition-transform"
-              >
-                Tüm Lezzetlere Dön
-              </button>
+              <p className="foot-small">&copy; {new Date().getFullYear()} Tüm hakları saklıdır.</p>
+              <a className="foot-by" href="https://erdincyilmaz.netlify.app/" target="_blank" rel="noopener noreferrer">
+                Powered by Erdinç Yılmaz
+                <ExternalLink size={15} aria-hidden="true" />
+              </a>
             </div>
-          )}
-        </main>
-
-        <ProductModal
-          item={selectedItem}
-          onClose={() => setSelectedItem(null)}
-        />
-
-        <footer className="text-center py-16 mt-16 border-t border-cocoa/10 relative">
-          <div className="max-w-md mx-auto px-4">
-            <h4 className="font-display italic text-3xl mb-2 text-gold-gradient">Chef's Tava</h4>
-            <p className="mb-1 text-cocoa/55 font-light tracking-wide">En iyi malzemelerle, en lezzetli anlar.</p>
-            <p className="mb-7 text-cocoa/40 text-sm">&copy; {new Date().getFullYear()} Tüm hakları saklıdır.</p>
-
-            <a
-              href="https://erdincyilmaz.netlify.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full glass gold-border hover:-translate-y-0.5 transition-all duration-300 group shadow-lg shadow-cocoa/5"
-            >
-              <span className="text-gold-gradient font-bold tracking-wide text-sm">Powered by Erdinç Yılmaz</span>
-              <ExternalLink size={14} className="text-gold-600 group-hover:-translate-y-0.5 transition-transform" />
-            </a>
-          </div>
-        </footer>
-      </div>
-    </div>
+          </footer>
+        </>
+      )}
+      <ProductModal item={selected} onClose={back} onSwap={swapItem} />
+    </>
   );
 };
 
